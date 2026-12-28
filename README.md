@@ -21,7 +21,7 @@ No wallet, no sign-up, no install. Works with mouse, touch, and keyboard.
 
 - **Drag anywhere** to paint a glowing aurora ribbon — Lofi glides along the wind you draw.
 - Collect **aurora orbs** (+100 × combo; combo grows per orb, resets on a storm hit).
-- Pick up a **lantern**, carry it to the **igloo** (+500 and +5 seconds).
+- Pick up **lanterns** (carry up to five at once) and deliver them together to the **igloo** for a multiplied payout — delivering more lanterns at once scores far more per lantern.
 - Dodge **storm clouds** — three hits end the run. Timer: 75 seconds.
 - WASD / arrow keys also steer. `P` pauses, `M` mutes.
 - End screen gives score, lanterns delivered, best combo, rank (Snow Cub → Aurora Keeper) and a copyable score card.
