@@ -1215,6 +1215,10 @@ function resize(){ DPR=Math.min(2,window.devicePixelRatio||1);
   W=window.innerWidth; H=window.innerHeight;
   canvas.width=W*DPR; canvas.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); }
 window.addEventListener("resize",resize); resize();
+// Mobile camera zoom-out (28/12): phone landscape sees a wider arena.
+// Desktop (H>=560) stays 1:1. cam = world coords of view top-left.
+function viewZoom(){ return H>=560?1:clamp(H/620,0.52,0.82); }
+function viewW(){ return W/viewZoom(); } function viewH(){ return H/viewZoom(); }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const rand=(a,b)=>a+Math.random()*(b-a);
@@ -1968,7 +1972,7 @@ function fxBurst(x,y,color,radius,power=1,ult=false,label=null,near=true){
 }
 function fxGlow(x,y,r,color,alpha=0.35){
   if(save.fast) return;
-  if(cam&&(x<cam.x-r-40||x>cam.x+W+r+40||y<cam.y-r-40||y>cam.y+H+r+40)) return;
+  if(cam&&(x<cam.x-r-40||x>cam.x+viewW()+r+40||y<cam.y-r-40||y>cam.y+viewH()+r+40)) return;
   ctx.save(); ctx.globalCompositeOperation="lighter";
   const g=ctx.createRadialGradient(x,y,0,x,y,r);
   g.addColorStop(0,color); g.addColorStop(1,"rgba(0,0,0,0)");
@@ -1986,7 +1990,7 @@ function drawFxBursts(){
   if(save.fast||!fxBursts.length) return;
   ctx.save(); ctx.globalCompositeOperation="lighter";
   for(const b of fxBursts){
-    if(cam&&(b.x<cam.x-b.r-160||b.x>cam.x+W+b.r+160||b.y<cam.y-b.r-160||b.y>cam.y+H+b.r+160)) continue;
+    if(cam&&(b.x<cam.x-b.r-160||b.x>cam.x+viewW()+b.r+160||b.y<cam.y-b.r-160||b.y>cam.y+viewH()+b.r+160)) continue;
     const prog=clamp(b.t/b.max,0,1), ease=1-Math.pow(1-prog,3);
     const fade=1-prog;
     // dia sang duoi chan (gradient nguyen to)
@@ -4154,13 +4158,13 @@ function tickActor(a,dt){
 function aimPoint(){
   if(joyR.id!==null&&(Math.abs(joyR.x)>0.18||Math.abs(joyR.y)>0.18))
     return {x:player.x+joyR.x*320,y:player.y+joyR.y*320};
-  return {x:mouse.x+cam.x,y:mouse.y+cam.y};
+  return {x:mouse.x/viewZoom()+cam.x,y:mouse.y/viewZoom()+cam.y};
 }
 function smoothCam(t,dt){
   // Camera bam muot + nhin truoc theo huong ngam mot chut
   const lead=t.isPlayer&&!spectating()?46:0;
-  const tx=clamp(t.x+Math.cos(t.angle||0)*lead-W/2,0,Math.max(0,world.world[0]-W));
-  const ty=clamp(t.y+Math.sin(t.angle||0)*lead-H/2,0,Math.max(0,world.world[1]-H));
+  const tx=clamp(t.x+Math.cos(t.angle||0)*lead-viewW()/2,0,Math.max(0,world.world[0]-viewW()));
+  const ty=clamp(t.y+Math.sin(t.angle||0)*lead-viewH()/2,0,Math.max(0,world.world[1]-viewH()));
   if(Math.hypot(tx-cam.x,ty-cam.y)>620){ cam.x=tx; cam.y=ty; return; }
   const k=1-Math.exp(-7.5*dt);
   cam.x+=(tx-cam.x)*k; cam.y+=(ty-cam.y)*k;
@@ -4913,7 +4917,7 @@ function updateGame(dt){
     if(ambientT<=0&&player){ ambientT=0.22;
       const cols={rooftop:"#fde68a",volcano:"#fb923c",school:"#bbf7d0",
         airport:"#bae6fd",desert:"#fde68a",harbor:"#a5f3fc",neon:"#f0abfc",noel:"#ffffff",test:"#c4b5fd"};
-      particles.push({x:cam.x+rand(0,W),y:cam.y+rand(0,H),
+      particles.push({x:cam.x+rand(0,viewW()),y:cam.y+rand(0,viewH()),
         vx:rand(-16,16),vy:rand(-26,-8),life:rand(1.6,3),max:3,
         color:cols[world.id]||"#fff",size:rand(1.4,3),shape:"dot",
         rot:0,vr:0,rise:true});
@@ -6638,8 +6642,9 @@ function drawWorld(){
     circle(W*0.90,H*0.12,30,sunCol);
   }
   const sx=shake?rand(-shake,shake):0, sy=shake?rand(-shake,shake):0;
-  ctx.save(); ctx.translate(-cam.x+sx,-cam.y+sy);
-  const view={x:cam.x-80,y:cam.y-80,w:W+160,h:H+160};
+  ctx.save(); ctx.translate(sx,sy); ctx.scale(viewZoom(),viewZoom());
+  ctx.translate(-cam.x,-cam.y);
+  const view={x:cam.x-80,y:cam.y-80,w:viewW()+160,h:viewH()+160};
   const vis=r=>r[0]<view.x+view.w&&r[0]+r[2]>view.x&&r[1]<view.y+view.h&&r[1]+r[3]>view.y;
   for(const r of world.floors) if(vis(r)){
     if(!save.fast) rr(r[0]+7,r[1]+10,r[2],r[3],14,"rgba(0,0,0,0.35)");
@@ -7426,7 +7431,7 @@ function drawWorld(){
   ctx.globalAlpha=1;
   // Bo: vung ngoai bo mo xanh
   if(!raid&&!save.fast){ ctx.beginPath();
-    ctx.rect(cam.x-90,cam.y-90,W+180,H+180);
+    ctx.rect(cam.x-90,cam.y-90,viewW()+180,viewH()+180);
     ctx.arc(zone.x,zone.y,zone.r,0,Math.PI*2,true);
     ctx.fillStyle="rgba(50,110,220,0.16)"; ctx.fill(); }
   if(!raid){ circle(zone.x,zone.y,zone.r,null,"rgba(90,160,245,0.95)",3);
@@ -8108,7 +8113,7 @@ function drawHUD(){
   for(const r of world.bridges) ctx.fillRect(mx+r[0]*sx,my+r[1]*sy,
     Math.max(1.5,r[2]*sx),Math.max(1.5,r[3]*sy));
   ctx.strokeStyle="rgba(255,255,255,0.35)"; ctx.lineWidth=1;
-  ctx.strokeRect(mx+cam.x*sx,my+cam.y*sy,W*sx,H*sy);
+  ctx.strokeRect(mx+cam.x*sx,my+cam.y*sy,viewW()*sx,viewH()*sy);
   circle(mx+zone.x*sx,my+zone.y*sy,Math.max(3,zone.r*sx),null,"#60c8ff",2);
   portals.forEach((p,i)=>circle(mx+p.x*sx,my+p.y*sy,4,i?"#f472b6":"#60c8ff"));
   for(const it of items) circle(mx+it.x*sx,my+it.y*sy,3,ITEM_TYPES[it.kind].color);
@@ -8168,7 +8173,7 @@ function drawHUD(){
     text(`ZOMBIE cấp ${player.zombieLevel} • còn ${Math.ceil(player.zombieT)}s • giết 1 người để hồi sinh`,
          W/2,H-62*u,16*u,"#bef264","center");
   // Nút tạm dừng
-  button(W-58*u,H-58*u,46*u,46*u,"II",()=>paused=true,false,"#24384a",18*u);
+  const pb=touchMode?46:46*u; button(W-pb-10,H-pb-(touchMode?64:12),pb,pb,"II",()=>paused=true,false,"#24384a",18);
   }
   if(spectating()){}
   else if(touchMode){
@@ -9518,14 +9523,14 @@ const THEME={bgTop:"#0B1426",bgBot:"#13294B",panel:"rgba(14,30,54,0.92)",
   fontBody:"'Nunito','Segoe UI',system-ui,Roboto,Arial,sans-serif"};
 function uiScale(){ return Math.min(W/1280,H/720); }
 function uiX(x){ return x/1280*W; } function uiY(y){ return y/720*H; }
-function uiF(s){ return Math.max(12,s*uiScale()); } // min 12px real text
+function uiF(s){ return Math.max(10,s*uiScale()); } // min 10px: 12px floor overlapped on Safari-short viewports
 function uiText(s,x,y,size,color,align,bold,title){
   s=TR(s); ctx.font=(bold===false?"600 ":"800 ")+uiF(size)+"px "+
     (title?THEME.fontTitle:THEME.fontBody);
   ctx.fillStyle=color||THEME.text; ctx.textAlign=align||"left";
   ctx.textBaseline="middle"; ctx.fillText(s,x,y); }
 function uiFit(s,maxW,size){ s=TR(s); let z=uiF(size);
-  while(z>12){ ctx.font="800 "+z+"px "+THEME.fontBody;
+  while(z>9){ ctx.font="800 "+z+"px "+THEME.fontBody;
     if(ctx.measureText(s).width<=maxW) break; z-=0.5; } return z; }
 function drawIcon(name,x,y,size,color,color2){
   const s=size,c=color||THEME.ice,c2=color2||THEME.primary;
@@ -9647,9 +9652,9 @@ function button(x,y,w,h,label,action,selected=false,color="#166534",fontSize=0,k
   else if(ghost){ rr(x,y,w,h,12,"rgba(14,30,54,0.35)",THEME.panelLine,2); }
   else{ rr(x,y,w,h,12,hover?"rgba(28,54,92,0.96)":THEME.panel,
     selected?THEME.primary:THEME.panelLine,selected?3:2); }
-  const fs=Math.max(12,Math.min(fontSize||h*0.36,32));
+  const fs=Math.max(10,Math.min(fontSize?fontSize*clamp(uiScale(),0.55,1):h*0.36,32)); // design px must scale on mobile
   ctx.font="800 "+fs+"px "+THEME.fontTitle;
-  let z=fs; while(z>12&&ctx.measureText(TR(label)).width>w-14){ z-=0.5;
+  let z=fs; while(z>9&&ctx.measureText(TR(label)).width>w-14){ z-=0.5;
     ctx.font="800 "+z+"px "+THEME.fontTitle; }
   ctx.fillStyle=locked?THEME.lockedText:primary?THEME.primaryText:THEME.text;
   ctx.textAlign="center"; ctx.textBaseline="middle";
@@ -9761,9 +9766,247 @@ function drawMapThumb(x,y,w,h){
     Math.max(2,r[2]*sx),Math.max(2,r[3]*sy));
   if(id==="noel") drawIcon("tree",x+w/2,y+h/2,44,"#1E5B3E",THEME.primary);
   ctx.restore(); }
+// ===== Compact mobile layout (H<500, iPhone Safari/Chrome landscape) =====
+// Real-px layout: touch targets >=44px, no min-font overlap. Desktop unchanged.
+function drawMenuCompact(){
+  buttons=[]; bgGradient();
+  const FS=px=>px/Math.max(uiScale(),0.55), TS=px=>px/uiScale();
+  const ri=rankInfo();
+  rr(10,6,232,42,12,THEME.panel,THEME.panelLine,2);
+  circle(34,27,15,SKINS[save.skin].body,"#F5F9FF",2);
+  uiText(save.name,56,19,TS(13),THEME.text,"left",true,true);
+  uiText(ri.name+" • "+save.trophies,56,37,TS(11),ri.color,"left",false);
+  buttons.push({x:10,y:6,w:232,h:42,action:()=>{sfx("click");mode="profile";}});
+  drawIcon("coin",W*0.40,27,22,THEME.primary,"#B97E10");
+  uiText(""+save.coins,W*0.40+16,27,TS(13),THEME.primary,"left",true,true);
+  drawIcon("gem",W*0.52,27,22,THEME.ice,THEME.primary);
+  uiText(""+save.xcoin,W*0.52+16,27,TS(13),THEME.ice,"left",true,true);
+  button(W-196,6,44,42,"",()=>mode="settings",false,"#164e63",FS(14),"ghost");
+  drawIcon("gear",W-174,27,24,THEME.sub,THEME.primary);
+  button(W-144,6,134,42,LANG_LABEL[curLang()].replace("🌐 ",""),
+    toggleLang,false,"#164e63",FS(13),"ghost");
+  const dailyReady=dailyClaimable()+noelDailyClaimable()+weeklyClaimable()+passClaimable();
+  const leftItems=[
+    ["shop",L("CỬA HÀNG","SHOP"),()=>mode="shop",0],
+    ["bolt",L("KỸ NĂNG","SKILLS"),()=>{skillsReturn="menu";mode="skills";},0],
+    ["shirt",L("TRANG PHỤC","OUTFIT"),()=>{shopTab="spend";spendPage=0;mode="shop";},0],
+    ["quest",L("NHIỆM VỤ","QUESTS"),()=>mode="daily",dailyReady],
+    ["trophy",L("THÀNH TỰU","ACHIEVEMENTS"),()=>mode="achievements",achClaimable()]];
+  const gap=clamp((H-54-5*44-44)/4,4,14), lw=Math.min(176,W*0.21);
+  leftItems.forEach(([icon,label,action,badge],i)=>{
+    const y=54+i*(44+gap);
+    button(10,y,lw,44,"",action,false,"#164e63",FS(13));
+    drawIcon(icon,34,y+22,22,THEME.ice,THEME.primary);
+    uiText(label,52,y+22,uiFit(label,lw-58,TS(13))/uiScale(),THEME.text,"left",true,true);
+    if(badge>0){ circle(10+lw-6,y+6,10,THEME.red,"#fff",2);
+      uiText(""+badge,10+lw-6,y+6,TS(11),"#fff","center",true,true); } });
+  const evY=54+5*44+4*gap+6;
+  if(evY+32<=H-4){ rr(10,evY,Math.min(330,W*0.40),32,10,THEME.panel,THEME.panelLine,2);
+    drawIcon("gift",30,evY+16,20,THEME.red,THEME.primary);
+    const ev=L("SỰ KIỆN NOEL: quà vàng + nhiệm vụ mỗi ngày",
+               "CHRISTMAS EVENT: golden gifts + daily quests");
+    uiText(ev,46,evY+16,uiFit(ev,Math.min(330,W*0.40)-52,TS(11))/uiScale(),
+      THEME.text,"left",false); }
+  const cx=W/2;
+  ctx.save(); ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.font="800 30px "+THEME.fontTitle; ctx.fillStyle=THEME.text;
+  ctx.shadowColor="rgba(2,12,27,0.9)"; ctx.shadowBlur=10;
+  ctx.fillText("SNOWFALL",cx,64); ctx.shadowBlur=0;
+  ctx.font="800 19px "+THEME.fontTitle; ctx.lineWidth=4;
+  ctx.strokeStyle=THEME.primary; ctx.strokeText("STRIKERS",cx,89);
+  ctx.fillStyle=THEME.red; ctx.fillText("STRIKERS",cx,89); ctx.restore();
+  const heroH=clamp(H*0.31,96,134), heroY=118+heroH*0.52;
+  drawHeroFigure(cx,heroY,heroH);
+  const skin=SKINS[save.skin];
+  uiText(skin.name+" • "+((CLASSES.find(c=>c.id===save.classId)||{}).vn||""),
+    cx,heroY+heroH*0.52+12,TS(12),THEME.sub,"center",false);
+  button(cx-128,heroY-22,44,44,"<",()=>{
+    save.skin=(save.skin+SKINS.length-1)%SKINS.length;persist();},
+    false,"#164e63",FS(18),"ghost");
+  button(cx+84,heroY-22,44,44,">",()=>{
+    save.skin=(save.skin+1)%SKINS.length;persist();},
+    false,"#164e63",FS(18),"ghost");
+  const togY=Math.min(H-50,heroY+heroH*0.52+26);
+  button(cx-116,togY,112,44,L("MŨ NOEL","SANTA HAT"),
+    ()=>{save.noelHat=!save.noelHat;persist();},save.noelHat,"#164e63",
+    FS(12),save.noelHat?"primary":"ghost");
+  button(cx+4,togY,112,44,L("SÚNG KẸO","CANDY GUN"),
+    ()=>{save.candyGun=!save.candyGun;persist();},save.candyGun,"#164e63",
+    FS(12),save.candyGun?"primary":"ghost");
+  const rw=Math.min(238,W*0.29), rx=W-rw-10;
+  rr(rx,54,rw,88,14,THEME.panel,THEME.panelLine,2);
+  drawMapThumb(rx+8,60,rw-16,50);
+  const mapName=(save.mapChoice==="random"||!MAPS[save.mapChoice])
+    ?L("NGẪU NHIÊN","RANDOM"):TR(MAPS[save.mapChoice].name).toUpperCase();
+  button(rx+6,104,44,36,"<",()=>{
+    const opts=["random",...MAP_ORDER,"test"];
+    save.mapChoice=opts[(opts.indexOf(save.mapChoice)+opts.length-1)%opts.length];
+    persist();},false,"#164e63",FS(14),"ghost");
+  button(rx+rw-50,104,44,36,">",cycleMap,false,"#164e63",FS(14),"ghost");
+  buttons.slice(-2).forEach(b=>{b.y-=4;b.h=44;});
+  uiText(mapName,rx+rw/2,122,uiFit(mapName,rw-100,TS(13))/uiScale(),
+    THEME.primary,"center",true,true);
+  button(rx,148,rw,44,"",()=>mode="playmenu",false,"#164e63",FS(13));
+  drawIcon("map",rx+26,170,22,THEME.ice,THEME.primary);
+  uiText(L("CHẾ ĐỘ KHÁC","GAME MODES"),rx+rw/2+12,170,TS(13),THEME.text,"center",true,true);
+  button(rx,198,rw,44,"",
+    ()=>{if(save.tutorialDone)mode="help";else startMatch({tutorial:true});},
+    false,"#164e63",FS(13));
+  drawIcon("help",rx+26,220,22,THEME.ice,THEME.primary);
+  uiText(save.tutorialDone?L("CÁCH CHƠI","HOW TO PLAY"):L("HỌC CHƠI 60s","TUTORIAL 60s"),
+    rx+rw/2+12,220,TS(13),THEME.text,"center",true,true);
+  const playY=Math.min(H-70,248);
+  button(rx,playY,rw,62,"  "+L("CHƠI NGAY","PLAY NOW"),
+    ()=>startMatch({blitz:true}),true,"#FFC83D",FS(21),"primary");
+  drawIcon("play",rx+30,playY+26,26,THEME.primaryText,THEME.red);
+  uiText(L("Blitz 3 phút","Blitz 3 minutes"),rx+rw/2,playY+48,TS(11),
+    THEME.primaryText,"center",true);
+  if(toastT>0) uiText(toast,cx,H-18,TS(12),THEME.text,"center",true);
+  uiText("v"+VERSION,W-10,H-10,TS(10),THEME.sub,"right",false);
+}
+function drawSkillsCompact(){
+  buttons=[]; bgGradient();
+  const FS=px=>px/Math.max(uiScale(),0.55), TS=px=>px/uiScale();
+  const lvl=save.upgrades.skill,power=1+0.15*lvl,cdMult=Math.max(0.5,1-0.10*lvl);
+  const classSkillsRaw=CLASS_SKILLS[save.classId]||null;
+  const classSkills=classSkillsRaw?classSkillsRaw.filter(n=>
+    !ULT_SKILLS.includes(n)||classLvl(save.classId)>=6):null;
+  const pageCount=classSkills?4:3;
+  if(skillPage>=pageCount) skillPage=0;
+  button(10,8,124,44,"  "+L("QUAY LẠI","BACK"),
+    ()=>{mode=skillsReturn;if(mode==="lobby")refreshSelfInLobby();},
+    false,"#164e63",FS(13),"ghost");
+  drawIcon("back",30,30,20,THEME.ice,THEME.primary);
+  uiText(L("CHỌN KỸ NĂNG","CHOOSE SKILLS"),W/2,30,TS(19),THEME.text,"center",true,true);
+  const tabs=[L("CƠ BẢN","BASIC"),L("NÂNG CAO","ADVANCED"),
+    L("NOEL","CHRISTMAS"),L("CLASS","CLASS")];
+  const tw=Math.min(132,(W-40)/4);
+  tabs.forEach((label,i)=>{ if(i===3&&!classSkills) return;
+    button(W/2-tw*2+i*tw+3,56,tw-6,40,label,()=>skillPage=i,
+      skillPage===i,"#164e63",FS(12),skillPage===i?"primary":"ghost"); });
+  const pageList=skillPage===3?classSkills.slice():
+    skillPage===2?NOEL_SKILLS.slice():SKILLS.slice(skillPage*15,skillPage*15+15);
+  if(!skillFocus||!pageList.includes(skillFocus)) skillFocus=pageList[0];
+  const gy=104, gh=H-gy-58, gw=W*0.63, gap=6;
+  const cw=(gw-gap*4)/5, ch=(gh-gap*2)/3;
+  pageList.forEach((name,i)=>{
+    const col=i%5,row=Math.floor(i/5);
+    const x=10+col*(cw+gap),y=gy+row*(ch+gap);
+    const info=SKILL_INFO[name]||{vn:name,color:THEME.ice,cat:"utility",desc:""};
+    const sel=save.selected.includes(name),owned=skillOwned(name);
+    rr(x,y,cw,ch,12,sel?"rgba(20,52,44,0.96)":THEME.panel,
+      sel?THEME.green:info.color,sel?3:2);
+    drawIcon(skillIconName(name),x+cw/2,y+ch*0.30,Math.min(34,ch*0.44),
+      info.color,THEME.primary);
+    const skName=save.lang!=="vi"?name:info.vn;
+    uiText(skName,x+cw/2,y+ch*0.66,uiFit(skName,cw-8,TS(12))/uiScale(),
+      THEME.text,"center",true,true);
+    uiText(skillStats(name,power,cdMult)[1],x+cw/2,y+ch*0.87,TS(10),
+      info.color,"center",false);
+    if(sel){ circle(x+cw-14,y+14,11,THEME.green,"#fff",2);
+      drawIcon("check",x+cw-14,y+14,15,"#fff",THEME.primary);
+      uiText(""+(save.selected.indexOf(name)+1),x+14,y+14,TS(12),
+        THEME.primary,"center",true,true); }
+    if(!owned){ drawIcon("lock",x+cw-15,y+15,20,THEME.primary,THEME.red);
+      if(SKILL_PRICE[name]) uiText(SKILL_PRICE[name]+"",x+8,y+14,TS(10),
+        THEME.primary,"left",true); }
+    buttons.push({x,y,w:cw,h:ch,action:()=>{ skillFocus=name;
+      if(!owned){ showToast(ULT_SKILLS.includes(name)?L(
+        "Skill tối thượng chỉ mở khi class Lv6 (qua RAID wave 15)",
+        "Ultimate unlocks at class Lv6 (clear RAID wave 15)"):L(
+        "Mua trong CỬA HÀNG → KỸ NĂNG ("+SKILL_PRICE[name]+" Xu), giữ vĩnh viễn",
+        "Buy in SHOP → SKILLS ("+SKILL_PRICE[name]+" Coins), kept forever"));
+        return; }
+      if(sel) save.selected=save.selected.filter(n=>n!==name);
+      else if(save.selected.length<2) save.selected.push(name);
+      else showToast(L("Đã đủ 2 kỹ năng, bỏ chọn một cái trước nhé",
+                       "Already 2 skills, deselect one first"));
+      persist(); }}); });
+  const name=skillFocus,info=SKILL_INFO[name]||{vn:name,color:THEME.ice,cat:"utility",desc:""};
+  const dx=18+gw, dw=W-dx-10;
+  rr(dx,gy,dw,gh,14,THEME.panel,info.color,3);
+  drawIcon(skillIconName(name),dx+dw/2,gy+34,44,info.color,THEME.primary);
+  const dName=save.lang!=="vi"?name:info.vn;
+  uiText(dName,dx+dw/2,gy+72,uiFit(dName,dw-16,TS(16))/uiScale(),
+    THEME.text,"center",true,true);
+  uiText(save.lang!=="vi"?CAT_INFO[info.cat].en:CAT_INFO[info.cat].vi,
+    dx+dw/2,gy+92,TS(11),info.color,"center",true);
+  const desc=save.lang!=="vi"?(SKILL_DESC_EN[name]||info.desc):info.desc;
+  wrapLines(desc,dw-24,TS(11)).slice(0,2).forEach((ln,i)=>
+    uiText(ln,dx+dw/2,gy+112+i*16,TS(11),THEME.sub,"center",false));
+  const [stats,cd]=skillStats(name,power,cdMult);
+  wrapLines(stats,dw-24,TS(11)).slice(0,2).forEach((ln,i)=>
+    uiText(ln,dx+dw/2,gy+gh-58+i*16,TS(11),THEME.primary,"center",true));
+  uiText(cd,dx+dw/2,gy+gh-26,TS(11),info.color,"center",true);
+  uiText(!skillOwned(name)?(ULT_SKILLS.includes(name)?
+      L("Mở khi class Lv6","Unlocks at class Lv6"):
+      L("Giá: ","Price: ")+SKILL_PRICE[name]+L(" Xu"," Coins")):
+      L("Đã mở khóa","Unlocked"),dx+dw/2,gy+gh-10,TS(11),
+    skillOwned(name)?THEME.green:THEME.primary,"center",true);
+  for(let i=0;i<2;i++){ const sx=10+i*158,sy=H-50,sn=save.selected[i];
+    rr(sx,sy,150,44,12,THEME.panel,sn?THEME.green:THEME.panelLine,2);
+    if(sn){ drawIcon(skillIconName(sn),sx+26,sy+22,30,
+        (SKILL_INFO[sn]||{}).color||THEME.ice,THEME.primary);
+      const sn2=save.lang!=="vi"?sn:(SKILL_INFO[sn]||{}).vn||sn;
+      uiText(sn2,sx+48,sy+22,uiFit(sn2,96,TS(12))/uiScale(),
+        THEME.text,"left",true,true);
+      buttons.push({x:sx,y:sy,w:150,h:44,action:()=>{
+        save.selected=save.selected.filter(n=>n!==sn);persist();}}); }
+    else uiText(L("Ô kỹ năng ","Skill slot ")+(i+1),sx+75,sy+22,TS(11),
+      THEME.sub,"center",false); }
+  if(save.selected.length===2)
+    button(336,H-50,210,44,L("XÁC NHẬN (2/2)","CONFIRM (2/2)"),()=>{
+      mode=skillsReturn;if(mode==="lobby")refreshSelfInLobby();},
+      true,"#FFC83D",FS(15),"primary");
+  else button(336,H-50,210,44,
+    L("CHỌN THÊM "+(2-save.selected.length)+" KỸ NĂNG",
+      "PICK "+(2-save.selected.length)+" MORE"),
+    ()=>showToast(L("Chọn đủ 2 kỹ năng đã nhé","Pick 2 skills first")),
+    false,"#3a3f46",FS(13),"locked");
+  if(toastT>0) uiText(toast,W/2,50,TS(12),THEME.text,"center",true);
+}
+function drawResultCompact(){
+  buttons=[]; bgGradient();
+  const FS=px=>px/Math.max(uiScale(),0.55), TS=px=>px/uiScale();
+  uiText(won?L("THẮNG!","VICTORY!"):L("THUA","DEFEAT"),W/2,34,TS(34),
+    won?THEME.primary:THEME.red,"center",true,true);
+  if(winnerName&&!won) uiText(L("Người thắng: ","Winner: ")+winnerName,
+    W/2,62,TS(13),THEME.sub,"center",false);
+  const heroH=clamp(H*0.30,92,128);
+  drawHeroFigure(W/2,98+heroH*0.52,heroH);
+  const stats=[[L("MẠNG HẠ","KILLS"),""+player.kills],
+    [L("THỜI GIAN","TIME"),Math.floor(matchTime)+"s"],
+    [L("XU","COINS"),(lastReward>=0?"+":"")+lastReward],
+    [L("CÚP","TROPHIES"),(lastTrophies>=0?"+":"")+lastTrophies]];
+  const bw=Math.min(132,(W-60)/4), sx=W/2-bw*2-12, sy=H-116;
+  stats.forEach(([label,val],i)=>{
+    const x=sx+i*(bw+8);
+    rr(x,sy,bw,54,12,THEME.panel,THEME.panelLine,2);
+    uiText(val,x+bw/2,sy+20,TS(17),THEME.primary,"center",true,true);
+    uiText(label,x+bw/2,sy+41,TS(11),THEME.sub,"center",true); });
+  if(lastXcoin>0) uiText("+"+lastXcoin+" Xcoin",W/2,sy-14,TS(12),
+    THEME.ice,"center",true);
+  const by=H-54;
+  if(net.role){
+    button(W/2-216,by,210,48,L("VỀ LOBBY","BACK TO LOBBY"),()=>{
+      net.ready=false;refreshSelfInLobby();mode="lobby";},true,"#FFC83D",FS(14),"primary");
+    button(W/2+6,by,210,48,"MENU",()=>{leaveParty();mode="menu";},
+      false,"#164e63",FS(14));
+  } else {
+    button(W/2-330,by,220,48,L("CHƠI LẠI","PLAY AGAIN"),
+      ()=>startMatch(raid?{raid:true}:duelMode?{duel:true}:teamMode?{team:true}:
+        blitz?{blitz:true}:tutorial?{tutorial:true}:{}),true,"#FFC83D",FS(16),"primary");
+    button(W/2-100,by,150,48,"  "+L("RƯƠNG","CRATE"),
+      ()=>{shopTab="spend";spendPage=5;mode="shop";},false,"#164e63",FS(14));
+    drawIcon("gift",W/2-72,by+24,22,THEME.red,THEME.primary);
+    button(W/2+60,by,150,48,"MENU",()=>mode="menu",false,"#164e63",FS(14));
+  }
+  if(toastT>0) uiText(toast,W/2,16,TS(12),THEME.text,"center",true);
+}
 function drawMenu(){
   buttons=[]; bgGradient();
-  const X=uiX,Y=uiY,compact=H<500;
+  if(H<500){ drawMenuCompact(); return; }
+  const X=uiX,Y=uiY,compact=false;
   // top bar: profile card left; coins/settings/language right
   const ri=rankInfo();
   rr(X(24),Y(16),X(330),Y(56),14,THEME.panel,THEME.panelLine,2);
@@ -9873,6 +10116,7 @@ function wrapLines(s,maxW,size){
     else cur=t; }
   if(cur) lines.push(cur); return lines; }
 function drawSkills(){
+  if(H<500){ drawSkillsCompact(); return; }
   buttons=[]; bgGradient();
   const X=uiX,Y=uiY;
   const lvl=save.upgrades.skill,power=1+0.15*lvl,cdMult=Math.max(0.5,1-0.10*lvl);
@@ -9981,7 +10225,7 @@ function drawSkills(){
     false,"#3a3f46",20,"locked");
   if(toastT>0) uiText(toast,X(640),Y(700),16,THEME.text,"center",true);
 }
-function drawResult(){ // P1 result: big title, hero, 4 stat boxes, gold replay
+function drawResult(){ if(H<500){ drawResultCompact(); return; } // P1 result: big title, hero, 4 stat boxes, gold replay
   buttons=[]; bgGradient();
   const X=uiX,Y=uiY;
   uiText(won?L("THẮNG!","VICTORY!"):L("THUA","DEFEAT"),X(640),Y(92),56,
@@ -10033,18 +10277,18 @@ function polishOverlay(){
     // Boss slam telegraph: fair warning ring before the slam lands
     for(const b of bots){ if(!b.isBoss||!b.alive) continue;
       if(b.slamT!==undefined&&b.slamT<0.9){
-        const x=b.x-cam.x,y=b.y-cam.y,p=1-b.slamT/0.9;
+        const z=viewZoom(),x=(b.x-cam.x)*z,y=(b.y-cam.y)*z,p=1-b.slamT/0.9;
         ctx.globalAlpha=0.16+0.20*p; ctx.fillStyle="#f87171";
-        ctx.beginPath(); ctx.arc(x,y,240,0,7); ctx.fill();
+        ctx.beginPath(); ctx.arc(x,y,240*z,0,7); ctx.fill();
         ctx.globalAlpha=0.9; ctx.strokeStyle="#ef4444"; ctx.lineWidth=4;
-        ctx.beginPath(); ctx.arc(x,y,240*(0.35+0.65*p),0,7); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x,y,240*z*(0.35+0.65*p),0,7); ctx.stroke();
         ctx.fillStyle="#fff"; ctx.font="900 34px system-ui"; ctx.textAlign="center";
-        ctx.fillText("!",x,y-70);
+        ctx.fillText("!",x,y-70*z);
       } }
     if(!save.fast){
       // Gift contest beacon: golden gifts are worth fighting over
       for(const it of items){ if(it.kind!=="goldgift"&&it.kind!=="gift") continue;
-        const x=it.x-cam.x,y=it.y-cam.y; if(x<-60||y<-140||x>W+60||y>H+60) continue;
+        const z=viewZoom(),x=(it.x-cam.x)*z,y=(it.y-cam.y)*z; if(x<-60||y<-140||x>W+60||y>H+60) continue;
         const gold=it.kind==="goldgift";
         ctx.globalAlpha=gold?0.30:0.16;
         const g=ctx.createLinearGradient(x,y-120,x,y);
@@ -10056,25 +10300,25 @@ function polishOverlay(){
       // Sniper tracer: long bright streak so the shot reads instantly
       ctx.lineCap="round";
       for(const bl of bullets){ if(!bl.owner||bl.owner.weapon!==3) continue;
-        const x=bl.x-cam.x,y=bl.y-cam.y; if(x<-80||y<-80||x>W+80||y>H+80) continue;
+        const z=viewZoom(),x=(bl.x-cam.x)*z,y=(bl.y-cam.y)*z; if(x<-80||y<-80||x>W+80||y>H+80) continue;
         const sp=Math.hypot(bl.vx,bl.vy)||1;
         ctx.globalAlpha=0.75; ctx.strokeStyle="#fde68a"; ctx.lineWidth=3.5;
-        ctx.beginPath(); ctx.moveTo(x-bl.vx/sp*46,y-bl.vy/sp*46); ctx.lineTo(x,y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x-bl.vx/sp*46*z,y-bl.vy/sp*46*z); ctx.lineTo(x,y); ctx.stroke();
       }
     }
     // First-match hint (first 3 matches, first 12 seconds)
     if(save.stats&&save.stats.matches<3&&matchTime<12&&player&&player.alive){
       ctx.globalAlpha=0.82; ctx.fillStyle="#0b1226";
-      const bw=Math.min(760,W-32),bx=(W-bw)/2,by=H-148;
-      ctx.beginPath(); ctx.roundRect(bx,by,bw,54,14); ctx.fill();
-      ctx.globalAlpha=1; ctx.fillStyle="#e0f2fe"; ctx.font="700 17px system-ui"; ctx.textAlign="center";
+      const bw=Math.min(760,W-(H<500?150:32)),bx=(W-bw)/2,bh2=H<500?44:54,by=H-(H<500?112:148);
+      ctx.beginPath(); ctx.roundRect(bx,by,bw,bh2,14); ctx.fill();
+      ctx.globalAlpha=1; ctx.fillStyle="#e0f2fe"; ctx.font="700 "+(H<500?12:17)+"px system-ui"; ctx.textAlign="center";
       ctx.fillText(touchMode?L("Joystick trái di chuyển • Joystick phải ngắm bắn • Nút tròn dùng skill",
                      "Left joystick move • Right joystick aim & fire • Round buttons use skills"):
                      L("WASD di chuyển • Chuột ngắm bắn • Q đổi súng • R nạp đạn • 1-2 skill",
-                     "WASD move • Mouse aim & fire • Q swap gun • R reload • 1-2 skills"),W/2,by+24);
-      ctx.fillStyle="#fde68a"; ctx.font="700 15px system-ui";
+                     "WASD move • Mouse aim & fire • Q swap gun • R reload • 1-2 skills"),W/2,by+(H<500?18:24));
+      ctx.fillStyle="#fde68a"; ctx.font="700 "+(H<500?11:15)+"px system-ui";
       ctx.fillText(L("Nhặt quà Noel, né vòng đỏ của Boss, sống sót cuối cùng!",
-                     "Grab Noel gifts, dodge the Boss red ring, be the last one standing!"),W/2,by+45);
+                     "Grab Noel gifts, dodge the Boss red ring, be the last one standing!"),W/2,by+(H<500?34:45));
     }
     ctx.restore();
   }catch(e){}
