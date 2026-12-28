@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Lofi: Aurora Relay — CLAY Hackathon III</title>
+<meta name="description" content="Draw the aurora. Guide Lofi the Yeti, deliver lanterns to the igloo village, dodge storm clouds. A cozy mini-game for CLAY Hackathon III (Lofi × Sui).">
+<meta property="og:title" content="Lofi: Aurora Relay">
+<meta property="og:description" content="Draw the aurora, deliver the light.">
+<meta property="og:image" content="assets/keyart.svg">
+<link rel="icon" href="assets/logo.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="wrap">
+  <div id="stage">
+    <canvas id="game" width="1280" height="720" aria-label="Lofi Aurora Relay game canvas"></canvas>
+
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div class="pill"><span class="label">SCORE</span><strong id="score">0</strong></div>
+        <div class="pill"><span class="label">COMBO</span><strong id="combo">×1</strong></div>
+        <div class="pill"><span class="label">DELIVERED</span><strong id="delivered">0</strong></div>
+      </div>
+      <div class="hud-right">
+        <div class="pill time"><span class="label">TIME</span><strong id="time">75</strong></div>
+        <div class="pill hearts" id="hearts" aria-label="hearts">♥♥♥</div>
+        <button id="btnPause" class="iconbtn" title="Pause (P)">❚❚</button>
+        <button id="btnMute" class="iconbtn" title="Sound on/off (M)">♪</button>
+      </div>
+      <div id="banner" class="hidden"><strong id="bannerTitle"></strong><span id="bannerSub"></span></div>
+      <div id="inkWrap"><div id="inkLabel">AURORA INK 100%</div><div id="inkBar"><div id="inkFill"></div></div></div>
+      <div id="tutorial" class="hidden"><span id="tutorialText"></span><button id="btnSkipTutorial">Skip</button></div>
+      <button id="btnPulse" aria-label="Storm pulse (costs 50% ink)">⚡<span>PULSE</span></button>
+      <div id="objective">✦ Collect orbs &nbsp;·&nbsp; 🏮 Carry up to 5 lanterns, deliver them together</div>
+    </div>
+
+    <section id="menu" class="panel">
+      <div class="menu-copy">
+        <div class="eyebrow">CLAY HACKATHON III · MINI-GAME TRACK · LOFI × SUI</div>
+        <h1>LOFI<span>AURORA RELAY</span></h1>
+        <p class="tag">Draw the aurora. Deliver the light.</p>
+        <p class="how"><b>Drag</b> anywhere to paint a wind ribbon — Lofi glides along it.<br>
+        Carry up to <b class="amber">5 lanterns</b> and deliver them together for a huge payout.<br>
+        <b class="violet">Loop a storm cloud</b> with your ribbon to dissolve it. <span class="kbd-only"><b>Space</b> or the </span><b>⚡ PULSE</b> button = storm pulse.<br>
+        <span class="kbd-only">Keyboard works too: <b>WASD / arrows</b>. </span>75 seconds. Three hearts. Three acts.<br>
+        <b>📅 Daily Challenge</b>: same map for everyone, new seed every UTC day — your run is recorded as a verifiable replay.</p>
+        <div class="cta">
+          <button id="btnPlay" class="primary">▶ &nbsp;Play — 75 seconds</button>
+          <button id="btnDaily" class="ghost">📅 Daily Challenge (UTC)</button>
+          <button id="btnHow" class="ghost">How to score</button>
+        </div>
+        <p class="best" id="bestLine"></p>
+        <p class="rotate">↻ Rotate your phone sideways for full-screen play</p>
+      </div>
+    </section>
+
+    <section id="howto" class="panel hidden">
+      <div class="card">
+        <h2>How to score</h2>
+        <ul>
+          <li><img src="assets/orb.svg" alt=""> Aurora orb <b>+100</b> × combo (max ×8), refills aurora ink. <b>8 orbs in a row</b> = 🔥 Aurora Fever: 6s of orb magnet + storm immunity.</li>
+          <li><img src="assets/lantern.svg" alt=""> Carry up to <b>5 lanterns</b> (each slows you 3%; a new lantern appears <b>6s</b> after you pick one up). Deliver n at once: <b>800 × n × (n+1) / 2</b> — five together = <b>12,000</b> — plus bonus time (+5s, +3s, +2s, +1s; max +25s).</li>
+          <li><img src="assets/storm.svg" alt=""> Draw a <b>closed loop</b> around a storm cloud to dissolve it: <b>+300</b>. Or <span class="kbd-only">press <b>Space</b> / </span>tap <b>⚡ PULSE</b> for a pulse (costs 50% ink). A hit costs 1 heart, your combo, and drops 2 lanterns — grab them back within 4s! Your ribbon being drawn survives the hit, so you can still close the loop.</li>
+          <li><img src="assets/igloo.svg" alt=""> Drawing spends <b>aurora ink</b> — starting a ribbon costs 40 ink, longer ribbons cost more; ink refills over time and orbs refill it faster. Orbs eaten during Fever do not build the next Fever. Three acts: calm skies, crosswinds at 25s, storm surge at 50s. Every lantern delivered lights a village window.</li>
+        </ul>
+        <p class="note" style="margin-bottom:18px">Ranks: Snow Cub 0 · Snow Scout 3,000 · Flurry Friend 8,000 · Lantern Runner 16,000 · Code Yeti 28,000 · Aurora Keeper 45,000<br>
+        📅 Daily Challenge uses one seed per UTC day — everyone plays the same map. Every run records a replay (seed + inputs) that re-simulates to the exact same score.</p>
+        <button id="btnHowClose" class="primary">Got it</button>
+      </div>
+    </section>
+
+    <section id="pausePanel" class="panel hidden">
+      <div class="card small">
+        <h2>Paused</h2>
+        <button id="btnResume" class="primary">Resume</button>
+        <button id="btnRestart1" class="ghost">Restart run</button>
+        <button id="btnMenu1" class="ghost">Back to menu</button>
+      </div>
+    </section>
+
+    <section id="over" class="panel hidden">
+      <div class="card">
+        <div class="eyebrow">RUN COMPLETE</div>
+        <h2 id="overTitle">The village glows tonight</h2>
+        <div class="stats">
+          <div><span>Score</span><strong id="finalScore">0</strong></div>
+          <div><span>Lanterns delivered</span><strong id="finalDelivered">0</strong></div>
+          <div><span>Best combo</span><strong id="finalCombo">×1</strong></div>
+          <div><span>Rank</span><strong id="finalRank">Snow Cub</strong></div>
+        </div>
+        <p class="note" id="overNote"></p>
+        <div class="cta center">
+          <button id="btnAgain" class="primary">↻ &nbsp;Play again</button>
+          <button id="btnShare" class="ghost">Copy score card</button>
+          <button id="btnReplay" class="ghost">Copy replay</button>
+          <button id="btnMenu2" class="ghost">Menu</button>
+        </div>
+        <p class="note dim">Your run was recorded as a replay (seed + tick-stamped inputs) that re-simulates to this exact score — copy it to verify. A Sui Move leaderboard draft ships in <code>contracts/</code> — not deployed yet, no wallet needed to play.</p>
+      </div>
+    </section>
+  </div>
+  <footer>Draw with mouse or finger<span class="kbd-only"> · WASD / arrows steer · Space</span> / ⚡ PULSE storm pulse<span class="kbd-only"> · P pause · M mute</span> &nbsp;—&nbsp; original art made for this entry</footer>
+</main>
+<script src="sim.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
